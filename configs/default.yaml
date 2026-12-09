@@ -1,0 +1,64 @@
+# ---------- Data ----------
+data:
+  airbus_dir: data/airbus                  # contains train_v2/ and train_ship_segmentations_v2.csv
+  empty_image_fraction: 0.10              # keep only 10% of ship-free images (~78% of Airbus is empty)
+  val_fraction: 0.10
+  seed: 42
+
+# ---------- Resolution simulation ----------
+# Airbus SPOT imagery is ~1.5 m/px. Sentinel-2 RGB is 10 m/px.
+# We degrade Airbus to 10 m information content but keep the 1.5 m pixel grid,
+# so the model always sees the same physical scale at train and inference time.
+gsd:
+  source_m: 1.5
+  target_m: 10.0
+  enabled: true
+  min_ship_length_m: 40                   # drop labels for ships too small to see at target_m
+
+# ---------- Model ----------
+model:
+  arch: unet
+  encoder: resnet34
+  encoder_weights: imagenet
+  input_size: 384                         # Airbus 768 px tiles are resized to this for training
+
+# ---------- Training ----------
+train:
+  epochs: 15
+  batch_size: 16
+  lr: 3.0e-4
+  num_workers: 4
+  amp: true
+  out_dir: runs/unet_r34_s2sim
+
+# ---------- Inference (Sentinel-2) ----------
+inference:
+  stac_url: https://planetarycomputer.microsoft.com/api/stac/v1
+  collection: sentinel-2-l2a
+  # Houston Ship Channel / Galveston Bay  [min_lon, min_lat, max_lon, max_lat]
+  bbox: [-95.10, 29.25, -94.65, 29.78]
+  date_range: 2024-03-01/2024-05-31
+  max_cloud_cover: 10
+  threshold: 0.5
+  min_detection_px: 3                     # at 10 m/px
+  ndwi_water_threshold: 0.0               # (G - NIR) / (G + NIR) > thr  -> water
+  out_dir: outputs/s2
+
+# ---------- AIS ----------
+ais:
+  parquet_glob: data/ais/ais-2024-*.parquet
+  time_window_min: 30                     # AIS pings within +/- this of image time
+  max_dead_reckon_min: 10
+
+# ---------- Fusion ----------
+fusion:
+  gate_m: 400                             # max distance for a detection<->AIS match
+  length_weight: 2.0                      # extra cost per metre of length mismatch (scaled)
+  out_dir: outputs/fusion
+
+# ---------- Compression benchmark ----------
+compression:
+  n_images: 300
+  jpeg_qualities: [95, 85, 75, 60, 45, 30, 15, 5]
+  webp_qualities: [95, 75, 50, 30, 10]
+  out_dir: outputs/compression
