@@ -30,3 +30,5 @@ pydeck>=0.8
 matplotlib>=3.8
 pytest>=8.0
 kaggle>=1.6
+kaggle
+six
