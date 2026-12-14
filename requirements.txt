@@ -32,3 +32,5 @@ pytest>=8.0
 kaggle>=1.6
 kaggle
 six
+kaggle
+six
